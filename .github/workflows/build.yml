@@ -1,0 +1,47 @@
+name: Build Urkai dylib
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential git curl fakeroot perl zip
+
+      - name: Install Theos
+        run: |
+          git clone --recursive https://github.com/theos/theos.git $HOME/theos
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+
+      - name: iOS SDK
+        run: |
+          mkdir -p $HOME/theos/sdks
+          curl -L -o /tmp/sdk.tar.xz https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz || true
+          if [ -f /tmp/sdk.tar.xz ]; then
+            tar -xf /tmp/sdk.tar.xz -C $HOME/theos/sdks || true
+          fi
+          ls -la $HOME/theos/sdks || true
+
+      - name: Build
+        env:
+          THEOS: ${{ env.THEOS }}
+        run: |
+          export THEOS=$HOME/theos
+          make clean || true
+          make package FINALPACKAGE=1 || make
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: Urkai-deb
+          path: |
+            packages/*.deb
+            .theos/obj/**/*.dylib
