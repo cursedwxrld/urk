@@ -12,27 +12,29 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential git curl fakeroot perl zip xz-utils rsync
+        run: sudo apt-get update && sudo apt-get install -y curl xz-utils
 
-      - name: Install Theos
+      - name: SDK and toolchain
         run: |
-          export THEOS=$HOME/theos
-          export CI=true
-          curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos | bash
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          ls -la $HOME/theos/sdks || true
-          ls -la $HOME/theos/toolchain/linux/iphone/bin || true
+          set -e
+          mkdir -p "$HOME/theos/sdks" "$HOME/theos/toolchain"
+          curl -L --fail -o /tmp/sdk.tar.xz \
+            https://github.com/theos/sdks/releases/download/master-146e41f/iPhoneOS16.5.sdk.tar.xz
+          tar -xJf /tmp/sdk.tar.xz -C "$HOME/theos/sdks"
+          curl -L --fail -o /tmp/tc.tar.xz \
+            https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz
+          tar -xJf /tmp/tc.tar.xz -C "$HOME/theos/toolchain"
+          echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
+          ls "$HOME/theos/sdks"
+          ls "$HOME/theos/toolchain/linux/iphone/bin"
 
       - name: Build KSign dylib
         run: |
           set -e
-          export THEOS=$HOME/theos
-          SDK=$(ls -d $THEOS/sdks/iPhoneOS*.sdk | head -1)
+          export THEOS="$HOME/theos"
+          SDK="$(ls -d "$THEOS"/sdks/iPhoneOS*.sdk | head -1)"
           echo "SDK=$SDK"
-          test -d "$SDK"
-          $THEOS/toolchain/linux/iphone/bin/clang++ \
+          "$THEOS/toolchain/linux/iphone/bin/clang++" \
             -arch arm64 -isysroot "$SDK" -miphoneos-version-min=14.0 \
             -fobjc-arc -dynamiclib -std=c++17 \
             -framework UIKit -framework AVFoundation -framework Foundation -framework CoreGraphics \
