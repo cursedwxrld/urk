@@ -14,7 +14,7 @@ static void hooked_setFrameLength(id self, SEL _cmd, AVAudioFrameCount len) {
     if (orig_setFrameLength) orig_setFrameLength(self, _cmd, len);
     if (!gParams.enabled) return;
     AVAudioPCMBuffer *buf = (AVAudioPCMBuffer *)self;
-    float **ch = buf.floatChannelData;
+    float **ch = (float **)buf.floatChannelData;
     if (!ch || !ch[0]) return;
     int frames = (int)buf.frameLength;
     int nch = (int)buf.format.channelCount;
