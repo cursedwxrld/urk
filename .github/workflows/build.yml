@@ -14,7 +14,7 @@ jobs:
       - name: Deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl fakeroot perl zip xz-utils rsync libxml2
+          sudo apt-get install -y build-essential git curl fakeroot perl zip xz-utils rsync
 
       - name: Install Theos
         run: |
@@ -22,14 +22,14 @@ jobs:
           export CI=true
           curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos | bash
           echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-          ls -la $HOME/theos/sdks
-          ls -la $HOME/theos/toolchain/linux/iphone/bin
+          ls -la $HOME/theos/sdks || true
+          ls -la $HOME/theos/toolchain/linux/iphone/bin || true
 
       - name: Build KSign dylib
         run: |
           set -e
           export THEOS=$HOME/theos
-          SDK=$(echo $THEOS/sdks/iPhoneOS*.sdk | awk '{print $1}')
+          SDK=$(ls -d $THEOS/sdks/iPhoneOS*.sdk | head -1)
           echo "SDK=$SDK"
           test -d "$SDK"
           $THEOS/toolchain/linux/iphone/bin/clang++ \
@@ -38,7 +38,6 @@ jobs:
             -framework UIKit -framework AVFoundation -framework Foundation -framework CoreGraphics \
             -o Urkai.dylib UrkaiDylib.mm Process.mm
           ls -lh Urkai.dylib
-          file Urkai.dylib || true
 
       - name: Upload
         uses: actions/upload-artifact@v4
