@@ -25,7 +25,6 @@ jobs:
             https://github.com/L1ghtmann/llvm-project/releases/download/test-210562a/iOSToolchain-x86_64.tar.xz
           tar -xJf /tmp/tc.tar.xz -C "$HOME/theos/toolchain"
           echo "THEOS=$HOME/theos" >> "$GITHUB_ENV"
-          ls "$HOME/theos/sdks"
           ls "$HOME/theos/toolchain/linux/iphone/bin"
 
       - name: Build KSign dylib
@@ -33,16 +32,29 @@ jobs:
           set -e
           export THEOS="$HOME/theos"
           SDK="$(ls -d "$THEOS"/sdks/iPhoneOS*.sdk | head -1)"
+          BIN="$THEOS/toolchain/linux/iphone/bin"
+          CC="$BIN/clang++"
+          if [ ! -x "$CC" ]; then CC="$BIN/clang"; fi
           echo "SDK=$SDK"
-          "$THEOS/toolchain/linux/iphone/bin/clang++" \
-            -arch arm64 -isysroot "$SDK" -miphoneos-version-min=14.0 \
+          echo "CC=$CC"
+          "$CC" --version
+          "$CC" \
+            -target arm64-apple-ios14.0 \
+            -isysroot "$SDK" \
+            -F"$SDK/System/Library/Frameworks" \
             -fobjc-arc -dynamiclib -std=c++17 \
-            -framework UIKit -framework AVFoundation -framework Foundation -framework CoreGraphics \
-            -o Urkai.dylib UrkaiDylib.mm Process.mm
+            -framework UIKit -framework AVFoundation \
+            -framework Foundation -framework CoreGraphics \
+            -install_name @rpath/Urkai.dylib \
+            -o Urkai.dylib \
+            UrkaiDylib.mm Process.mm
           ls -lh Urkai.dylib
 
       - name: Upload
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: Urkai-dylib
-          path: Urkai.dylib
+          path: |
+            Urkai.dylib
+            build.log
