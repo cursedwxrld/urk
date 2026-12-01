@@ -11,37 +11,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install deps
+      - name: Deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential git curl fakeroot perl zip
+          sudo apt-get install -y build-essential git curl fakeroot perl zip xz-utils rsync libxml2
 
       - name: Install Theos
         run: |
-          git clone --recursive https://github.com/theos/theos.git $HOME/theos
-          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
-
-      - name: iOS SDK
-        run: |
-          mkdir -p $HOME/theos/sdks
-          curl -L -o /tmp/sdk.tar.xz https://github.com/theos/sdks/releases/latest/download/iPhoneOS16.5.sdk.tar.xz || true
-          if [ -f /tmp/sdk.tar.xz ]; then
-            tar -xf /tmp/sdk.tar.xz -C $HOME/theos/sdks || true
-          fi
-          ls -la $HOME/theos/sdks || true
-
-      - name: Build
-        env:
-          THEOS: ${{ env.THEOS }}
-        run: |
           export THEOS=$HOME/theos
-          make clean || true
-          make package FINALPACKAGE=1 || make
+          export CI=true
+          curl -fsSL https://raw.githubusercontent.com/theos/theos/master/bin/install-theos | bash
+          echo "THEOS=$HOME/theos" >> $GITHUB_ENV
+          ls -la $HOME/theos/sdks
+          ls -la $HOME/theos/toolchain/linux/iphone/bin
+
+      - name: Build KSign dylib
+        run: |
+          set -e
+          export THEOS=$HOME/theos
+          SDK=$(echo $THEOS/sdks/iPhoneOS*.sdk | awk '{print $1}')
+          echo "SDK=$SDK"
+          test -d "$SDK"
+          $THEOS/toolchain/linux/iphone/bin/clang++ \
+            -arch arm64 -isysroot "$SDK" -miphoneos-version-min=14.0 \
+            -fobjc-arc -dynamiclib -std=c++17 \
+            -framework UIKit -framework AVFoundation -framework Foundation -framework CoreGraphics \
+            -o Urkai.dylib UrkaiDylib.mm Process.mm
+          ls -lh Urkai.dylib
+          file Urkai.dylib || true
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: Urkai-deb
-          path: |
-            packages/*.deb
-            .theos/obj/**/*.dylib
+          name: Urkai-dylib
+          path: Urkai.dylib
